@@ -1,0 +1,12 @@
+# Ignore build artifacts and binaries
+*_arm64
+*_x86_64
+*.o
+*.dmg
+*.app/
+temp.iconset/
+ZeroCleaner.iconset/
+AppIcon.icns
+.DS_Store
+dmg_temp/
+junk_results.json

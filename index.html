@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mac Leftover Cleaner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="glow-bg">
+        <div class="circle circle-1"></div>
+        <div class="circle circle-2"></div>
+    </div>
+    
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <svg class="brand-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19 7L18.1 18.8C18.0 20.0 17.0 21 15.8 21H8.2C7.0 21 6.0 20.0 5.9 18.8L5 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M3 7H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M10 4V3C10 2.4 10.4 2 11 2H13C13.6 2 14 2.4 14 3V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M10 11V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M14 11V17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <h2>MacClean</h2>
+            </div>
+            
+            <div class="stats-panel">
+                <div class="stat-card reclaimable">
+                    <span class="stat-label">Reclaimable Space</span>
+                    <span id="reclaimable-size" class="stat-value">0.00 B</span>
+                </div>
+                <div class="stat-card scanned">
+                    <span class="stat-label">Apps Scanned</span>
+                    <span id="apps-scanned-count" class="stat-value">0</span>
+                </div>
+            </div>
+            
+            <div class="actions-panel">
+                <button id="scan-btn" class="btn btn-primary">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                    </svg>
+                    Scan System
+                </button>
+                <button id="delete-btn" class="btn btn-danger" disabled>
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    Delete Selected
+                </button>
+                <button id="shutdown-btn" class="btn btn-secondary">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                        <line x1="12" y1="2" x2="12" y2="12"></line>
+                    </svg>
+                    Quit App
+                </button>
+            </div>
+        </aside>
+        
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="main-header">
+                <h1>Leftover Cleaner</h1>
+                <p class="subtitle">Scan and delete residual files from uninstalled applications</p>
+            </header>
+            
+            <div class="tabs-container">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="cleanable">
+                        Cleanable Leftovers <span id="cleanable-badge" class="badge">0</span>
+                    </button>
+                    <button class="tab-btn" data-tab="system">
+                        System Protected <span id="system-badge" class="badge">0</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <!-- Loader -->
+                <div id="loader" class="loader-overlay hidden">
+                    <div class="spinner"></div>
+                    <p>Scanning your Library folders...</p>
+                </div>
+                
+                <!-- Cleanable Leftovers Tab Content -->
+                <div id="tab-cleanable" class="tab-content active">
+                    <div class="table-controls">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="select-all">
+                            <span class="checkmark"></span>
+                            Select All
+                        </label>
+                    </div>
+                    <div class="scroll-wrapper">
+                        <table id="cleanable-table">
+                            <thead>
+                                <tr>
+                                    <th width="40"></th>
+                                    <th>Application Name</th>
+                                    <th>Location Category</th>
+                                    <th>Size</th>
+                                    <th>Path</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cleanable-list">
+                                <tr>
+                                    <td colspan="5" class="empty-state">
+                                        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                            <circle cx="11" cy="11" r="8"></circle>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                        </svg>
+                                        <p>Click "Scan System" to find leftovers</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- System Protected Tab Content -->
+                <div id="tab-system" class="tab-content">
+                    <div class="info-banner">
+                        <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                        <p>These directories belong to Apple system services. They are locked by macOS or recommended to keep for system integrity.</p>
+                    </div>
+                    <div class="scroll-wrapper">
+                        <table id="system-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Category</th>
+                                    <th>Size</th>
+                                    <th>Path</th>
+                                </tr>
+                            </thead>
+                            <tbody id="system-list">
+                                <tr>
+                                    <td colspan="4" class="empty-state">
+                                        <p>No scanned data yet</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Success Modal -->
+    <div id="success-modal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="success-checkmark">
+                <div class="check-icon">
+                    <span class="icon-line line-tip"></span>
+                    <span class="icon-line line-long"></span>
+                    <div class="icon-circle"></div>
+                    <div class="icon-fix"></div>
+                </div>
+            </div>
+            <h2>Cleanup Complete!</h2>
+            <p id="reclaimed-message">Reclaimed 0.00 B of space.</p>
+            <button id="close-modal-btn" class="btn btn-primary">Done</button>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
