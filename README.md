@@ -23,7 +23,7 @@ Built programmatically in native **Swift (Cocoa/AppKit)**, the application start
 *   **Enhanced Permission-Override Deletion**: Wipes leftover directories recursively by stripping posix write-protect attributes (`chmod` with `stat.S_IWRITE` equivalency) so stubborn cache elements can be successfully cleared.
 *   **Size Filtering (>10 MB)**: Automatically ignores minor logs and empty plists under 10 MB to only present high-impact cleanable folders.
 *   **System Protection Safety**: Safeguards critical macOS system services (such as Apple Maps caches or timer daemons) by locking them as read-only items in a dedicated tab.
-*   **Author Credits & Warnings**: Dedicated warning banners and customized footer credit badges integrated into the UI.
+
 
 ---
 
