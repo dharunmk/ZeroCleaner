@@ -59,6 +59,13 @@ If you wish to compile ZeroCleaner manually from the terminal:
 
 ---
 
+## 🔒 Privacy & Offline Execution
+ZeroCleaner runs **100% locally and completely offline**:
+*   **Zero Network Activity**: No analytics, telemetry, or remote API calls are executed. The app has no network client integrations.
+*   **Local Processing**: Filesystem scanning, size calculations, and deletions are processed strictly on your local hardware. No paths, file names, or metadata are ever transmitted off your device.
+
+---
+
 ## ⚖️ Safety & Security Boundaries
 To prevent accidental deletions, ZeroCleaner enforces that any target path selected:
 *   Must reside strictly within the user's home Library folder (`~/Library/`).
