@@ -20,7 +20,7 @@ Built programmatically in native **Swift (Cocoa/AppKit)**, the application start
 
 *   **Apple Silicon Native**: Compiled natively targeting the `arm64-apple-macosx` architecture, running with optimal efficiency.
 *   **Asynchronous Background Scanning**: Spawns filesystem traversals and size calculations on a background thread (`DispatchQueue.global`). The main AppKit event loop remains fully responsive, preventing the macOS "Not Responding" beachball state.
-*   **Enhanced Permission-Override Deletion**: Wipes leftover directories recursively by stripping posix write-protect attributes (`chmod` with `stat.S_IWRITE` equivalency) so stubborn cache elements can be successfully cleared.
+*   **Enhanced Permission-Override Deletion**: Wipes leftover directories recursively by stripping posix write-protect attributes. Safely handles macOS App Sandbox containers (under `~/Library/Containers/`) by bypassing System Integrity Protected files like `.com.apple.containermanagerd.metadata.plist` and ignoring symlinks to user directories to prevent TCC access prompts.
 *   **Size Filtering (>10 MB)**: Automatically ignores minor logs and empty plists under 10 MB to only present high-impact cleanable folders.
 *   **System Protection Safety**: Safeguards critical macOS system services (such as Apple Maps caches or timer daemons) by locking them as read-only items in a dedicated tab.
 
@@ -71,6 +71,7 @@ To prevent accidental deletions, ZeroCleaner enforces that any target path selec
 *   Must reside strictly within the user's home Library folder (`~/Library/`).
 *   Cannot target critical system configuration plist metadata files.
 *   Cannot delete root system folders.
+*   **Symlink Protection**: Automatically bypasses directory symbolic links pointing to user folders (e.g. `Desktop`, `Downloads`, `Movies`) during size scanning and permission overrides to prevent unexpected TCC prompts and protect target directories from alteration.
 
 ---
 
