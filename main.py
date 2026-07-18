@@ -2,6 +2,7 @@ import os
 import plistlib
 import json
 import shutil
+import stat
 import sys
 import webbrowser
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -235,6 +236,34 @@ def run_scan():
         'system': system_items
     }
 
+def safe_delete(path):
+    if not os.path.exists(path) and not os.path.islink(path):
+        return
+    
+    if os.path.isdir(path) and not os.path.islink(path):
+        try:
+            items = os.listdir(path)
+            for item in items:
+                if item == ".com.apple.containermanagerd.metadata.plist":
+                    continue
+                child_path = os.path.join(path, item)
+                safe_delete(child_path)
+            
+            try:
+                os.chmod(path, stat.S_IREAD | stat.S_IWRITE | stat.S_IEXEC)
+                os.rmdir(path)
+            except Exception:
+                pass
+        except Exception:
+            pass
+    else:
+        try:
+            if not os.path.islink(path):
+                os.chmod(path, stat.S_IWRITE)
+            os.remove(path)
+        except Exception:
+            pass
+
 class CleanerRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
@@ -301,14 +330,11 @@ class CleanerRequestHandler(BaseHTTPRequestHandler):
                     if '.com.apple.containermanagerd.metadata.plist' in abs_path or abs_path == lib_path:
                         failed.append({'path': p, 'reason': 'Protected system path'})
                         continue
-                        
+                                            
                     if os.path.exists(abs_path):
                         size = get_dir_size(abs_path)
                         try:
-                            if os.path.isdir(abs_path) and not os.path.islink(abs_path):
-                                shutil.rmtree(abs_path)
-                            else:
-                                os.remove(abs_path)
+                            safe_delete(abs_path)
                             deleted.append(p)
                             reclaimed += size
                         except Exception as e:

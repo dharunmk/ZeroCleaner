@@ -183,13 +183,33 @@ def is_matched(name, bundle_ids, app_names, companies):
             
     return False, None
 
-def remove_readonly(func, path, _):
-    "Clear the readonly bit and reattempt removal"
-    try:
-        os.chmod(path, stat.S_IWRITE)
-        func(path)
-    except Exception:
-        pass
+def safe_delete(path):
+    if not os.path.exists(path) and not os.path.islink(path):
+        return
+    
+    if os.path.isdir(path) and not os.path.islink(path):
+        try:
+            items = os.listdir(path)
+            for item in items:
+                if item == ".com.apple.containermanagerd.metadata.plist":
+                    continue
+                child_path = os.path.join(path, item)
+                safe_delete(child_path)
+            
+            try:
+                os.chmod(path, stat.S_IREAD | stat.S_IWRITE | stat.S_IEXEC)
+                os.rmdir(path)
+            except Exception:
+                pass
+        except Exception:
+            pass
+    else:
+        try:
+            if not os.path.islink(path):
+                os.chmod(path, stat.S_IWRITE)
+            os.remove(path)
+        except Exception:
+            pass
 
 class LeftoverCleanerApp:
     def __init__(self, root):
@@ -550,13 +570,7 @@ class LeftoverCleanerApp:
             if os.path.exists(abs_path):
                 size = get_dir_size(abs_path)
                 try:
-                    if os.path.isdir(abs_path) and not os.path.islink(abs_path):
-                        # Use enhanced chmod-override recursively during tree removal
-                        shutil.rmtree(abs_path, onerror=remove_readonly)
-                    else:
-                        os.chmod(abs_path, stat.S_IWRITE)
-                        os.remove(abs_path)
-                        
+                    safe_delete(abs_path)
                     deleted_count += 1
                     reclaimed_bytes += size
                 except Exception as e:

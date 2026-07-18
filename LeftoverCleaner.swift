@@ -36,6 +36,10 @@ func getDirSize(url: URL) -> Int64 {
     // Check if it's a file first
     var isDir: ObjCBool = false
     if fileManager.fileExists(atPath: url.path, isDirectory: &isDir) {
+        if let resourceValues = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]),
+           let isSym = resourceValues.isSymbolicLink, isSym {
+            return 0
+        }
         if !isDir.boolValue {
             if let attrs = try? fileManager.attributesOfItem(atPath: url.path),
                let fileSize = attrs[.size] as? NSNumber {
@@ -45,15 +49,61 @@ func getDirSize(url: URL) -> Int64 {
         }
     }
     
-    if let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles], errorHandler: nil) {
+    if let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles], errorHandler: nil) {
         for case let fileUrl as URL in enumerator {
-            if let resourceValues = try? fileUrl.resourceValues(forKeys: [.fileSizeKey]),
-               let fileSize = resourceValues.fileSize {
-                size += Int64(fileSize)
+            if let resourceValues = try? fileUrl.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey]) {
+                if let isSym = resourceValues.isSymbolicLink, isSym {
+                    continue
+                }
+                if let fileSize = resourceValues.fileSize {
+                    size += Int64(fileSize)
+                }
             }
         }
     }
     return size
+}
+
+func makeWritable(path: String, fileManager: FileManager) {
+    let url = URL(fileURLWithPath: path)
+    var isDir: ObjCBool = false
+    if fileManager.fileExists(atPath: path, isDirectory: &isDir) {
+        var isSym: Bool = false
+        if let resourceValues = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]),
+           let isSymLink = resourceValues.isSymbolicLink {
+            isSym = isSymLink
+        }
+        
+        if !isSym {
+            let addedPerm: UInt16 = isDir.boolValue ? 0o700 : 0o600
+            if let attrs = try? fileManager.attributesOfItem(atPath: path),
+               let permissions = attrs[.posixPermissions] as? NSNumber {
+                let wPerm = permissions.uint16Value | addedPerm
+                try? fileManager.setAttributes([.posixPermissions: NSNumber(value: wPerm)], ofItemAtPath: path)
+            }
+            
+            if isDir.boolValue {
+                if let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: [.isSymbolicLinkKey], options: [], errorHandler: nil) {
+                    for case let fileUrl as URL in enumerator {
+                        if let resourceValues = try? fileUrl.resourceValues(forKeys: [.isSymbolicLinkKey]),
+                           let isSymLink = resourceValues.isSymbolicLink, isSymLink {
+                            continue
+                        }
+                        
+                        var isChildDir: ObjCBool = false
+                        if fileManager.fileExists(atPath: fileUrl.path, isDirectory: &isChildDir) {
+                            let childAddedPerm: UInt16 = isChildDir.boolValue ? 0o700 : 0o600
+                            if let itemAttrs = try? fileManager.attributesOfItem(atPath: fileUrl.path),
+                               let perm = itemAttrs[.posixPermissions] as? NSNumber {
+                                let childWPerm = perm.uint16Value | childAddedPerm
+                                try? fileManager.setAttributes([.posixPermissions: NSNumber(value: childWPerm)], ofItemAtPath: fileUrl.path)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // MARK: - App Delegate
@@ -485,30 +535,31 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
                     if fileManager.fileExists(atPath: path) {
                         let size = getDirSize(url: url)
                         
-                        // Recurse chmod and delete
                         do {
-                            // Ensure parent writable
-                            if let attrs = try? fileManager.attributesOfItem(atPath: path),
-                               let permissions = attrs[.posixPermissions] as? NSNumber {
-                                let wPerm = permissions.uint16Value | 0o600
-                                try? fileManager.setAttributes([.posixPermissions: NSNumber(value: wPerm)], ofItemAtPath: path)
-                            }
-                            
-                            // Ensure children writable
                             var isDir: ObjCBool = false
-                            if fileManager.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
-                                if let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: [], options: [], errorHandler: nil) {
-                                    for case let fileUrl as URL in enumerator {
-                                        if let itemAttrs = try? fileManager.attributesOfItem(atPath: fileUrl.path),
-                                           let perm = itemAttrs[.posixPermissions] as? NSNumber {
-                                            let childWPerm = perm.uint16Value | 0o600
-                                            try? fileManager.setAttributes([.posixPermissions: NSNumber(value: childWPerm)], ofItemAtPath: fileUrl.path)
+                            if fileManager.fileExists(atPath: path, isDirectory: &isDir) {
+                                if isDir.boolValue {
+                                    // Delete contents first, bypassing the metadata.plist
+                                    if let contents = try? fileManager.contentsOfDirectory(atPath: path) {
+                                        for item in contents {
+                                            if item == ".com.apple.containermanagerd.metadata.plist" {
+                                                continue
+                                            }
+                                            let childPath = (path as NSString).appendingPathComponent(item)
+                                            let childUrl = URL(fileURLWithPath: childPath)
+                                            
+                                            makeWritable(path: childPath, fileManager: fileManager)
+                                            try? fileManager.removeItem(at: childUrl)
                                         }
                                     }
+                                    // Try to remove parent, ignoring failure if metadata.plist remains
+                                    try? fileManager.removeItem(at: url)
+                                } else {
+                                    makeWritable(path: path, fileManager: fileManager)
+                                    try fileManager.removeItem(at: url)
                                 }
                             }
                             
-                            try fileManager.removeItem(at: url)
                             deletedCount += 1
                             reclaimedBytes += size
                         } catch {
@@ -550,18 +601,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
         if tab == 0 {
             displayItems = cleanableItems
             selectAllBtn.isHidden = false
-            tableView.tableColumns[0].width = 30 // show selection checkbox
         } else {
             displayItems = systemItems
             selectAllBtn.isHidden = true
-            tableView.tableColumns[0].width = 0  // hide selection checkbox
         }
         tableView.reloadData()
+        
+        // Adjust column width after reloading data to avoid layout queries on old indexes
+        if tab == 0 {
+            tableView.tableColumns[0].width = 30 // show selection checkbox
+        } else {
+            tableView.tableColumns[0].width = 0  // hide selection checkbox
+        }
         updateReclaimableSpace()
     }
     
     @objc func checkboxClicked(_ sender: NSButton) {
         let row = sender.tag
+        guard row >= 0 && row < cleanableItems.count else { return }
         if tabSelector.selectedSegment == 0 {
             cleanableItems[row].isSelected = (sender.state == .on)
             displayItems = cleanableItems
@@ -804,6 +861,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTab
     
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let col = tableColumn else { return nil }
+        guard row >= 0 && row < displayItems.count else { return nil }
         let item = displayItems[row]
         let id = col.identifier.rawValue
         
